@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.yzm.fireworks</groupId>
+        <artifactId>fireworks-spring-boot-parent</artifactId>
+        <version>${revision}</version>
+        <!-- ⚡️ 这个绝对不能少！指引 Maven 在本地物理目录向上找父 POM -->
+        <relativePath>../fireworks-spring-boot-parent/pom.xml</relativePath>
+    </parent>
+
+    <artifactId>fireworks-storage-spring-boot-starter</artifactId>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.yzm.fireworks</groupId>
+            <artifactId>fireworks-common-spring-boot-starter</artifactId>
+        </dependency>
+
+        <!--
+            统一基于 AWS S3 SDK v2 作为底层。
+            兼容所有 S3 协议存储：MinIO / SeaweedFS / RustFS / Ceph RGW /
+            阿里云 OSS（S3 兼容模式）/ AWS S3 / 腾讯云 COS / 华为云 OBS。
+            换厂商只需修改 endpoint，无需更换 SDK。
+        -->
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>s3</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>url-connection-client</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
+
+        <!--
+            内容类型识别（ContentTypeUtil）：映射表取自 Tika 的 tika-mimetypes.xml，
+            并提供按字节签名（magic number）的内容嗅探。
+            只需 tika-core，无需 tika-parsers-*（官方文档明确：仅 Core 时 DefaultDetector
+            使用 Mime Magic 与 Resource Name 两种检测）。
+        -->
+        <dependency>
+            <groupId>org.apache.tika</groupId>
+            <artifactId>tika-core</artifactId>
+        </dependency>
+    </dependencies>
+</project>
