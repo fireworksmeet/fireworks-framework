@@ -7,6 +7,7 @@ Servlet（WebMVC）层增强 Starter，提供全局异常处理、统一错误�
 - **全局异常处理**：`GlobalExceptionHandler` 统一捕获参数校验、业务异常、系统异常等，返回统一的 `Result` 结构。
 - **统一错误响应**：`ResultErrorAttributes` 替换 Spring Boot 默认的 `ErrorAttributes`，保留官方 `/error` 链路（`BasicErrorController`），把未进入 Controller 的容器 / 协议层错误也装配成 `Result` 结构，HTTP 状态保持容器记录的真实值。
 - **OpenAPI 文档**：携带 `springdoc-openapi-starter-webmvc-ui`，引入即具备 OpenAPI 描述与 Swagger UI，无额外配置。
+- **枚举命名扩展**：自动为枚举 schema 补 `x-enum-varnames` / `x-enum-descriptions`，让前端 codegen 能生成有意义的枚举名与注释（见 §6）。
 - **访问日志**：基于 LogBook，记录每次 HTTP 请求与响应的元数据、耗时与（按策略的）body，支持路径排除与敏感字段脱敏。**引入依赖即生效，无开关注解**。
 - **链路追踪**：**默认引入 `fireworks-tracing`**，每个请求自动产生 traceId / spanId 并写入日志关联段；不含 exporter，上报后端由业务自选（详见 [tracing/README.md](../fireworks-tracing-spring-boot-starter/README.md)）。
 - **IP 定位**：`IpLocationService` 根据 IP 查询地理位置（需开启 `fireworks.webmvc.ip-location.enabled=true`）。
@@ -173,10 +174,53 @@ ClientInfo info = ClientInfoUtil.getClientInfo(request);
 > **IP 采信规则**：只有直连对端是内网 / 环回地址时才读取 `X-Forwarded-For`、`X-Real-IP`；
 > 公网直连一律使用 `remoteAddr`，避免客户端伪造。地址链从右往左跳过内网地址，取第一个公网地址。
 
+### 6. OpenAPI 枚举命名扩展（默认生效）
+
+`@Schema(enumAsRef = true)` 只让枚举变成**具名组件**，`enum` 数组里是 `@JsonValue` 的编码，
+**没有常量名**。前端 codegen 拿到 `10 | 20 | 30` 只能自己猜命名，后端改名前端无感。
+
+`EnumSchemaExtensionConverter` 会把常量名与文案补进 schema：
+
+```yaml
+Gender:
+  type: integer
+  format: int32
+  enum: [0, 1, 2]
+  x-enum-varnames: ["UNKNOWN", "MALE", "FEMALE"]      # 与 enum 等长同序
+  x-enum-descriptions: ["未知", "男", "女"]            # 来自 CodeEnum#getLabel()
+```
+
+- **引用形态**（`enumAsRef = true`）与**内联形态**都会注入；扩展写在**组件 schema** 上，
+  而不是 `$ref` 那个对象上——OAS 3.0 规定 `$ref` 的兄弟节点被忽略。
+- **`x-enum-descriptions` 是整组开关**：枚举未实现 `CodeEnum`、或任一常量文案为空时不输出，
+  避免出现长度对不齐的数组。
+- **数量对不上就不写**：`enum` 与常量数不一致（例如业务自定义了序列化）时跳过并打 WARN，
+  宁可缺扩展，也不产出错位的文档。
+- 显式写在 `@Schema(extensions = ...)` 上的值优先，框架只做兜底。
+
+生成器兼容性：`x-enum-varnames` / `x-enum-descriptions` 是事实标准（`openapi-typescript-codegen` 等直接识别）；
+NSwag 系认 `x-enumNames`，追加键即可，**两个键可以同时输出**：
+
+```yaml
+fireworks:
+  webmvc:
+    openapi:
+      enum-schema:
+        enabled: true                                 # 默认 true
+        varnames-keys: [x-enum-varnames, x-enumNames]  # 置空列表即关闭成员名扩展
+        descriptions-keys: [x-enum-descriptions]      # 置空列表即关闭描述扩展
+```
+
+> 扩展键必须以 `x-` 开头，否则规范上非法，框架会跳过并打 WARN。
+
+> **契约提醒**：常量名一旦进入文档，**重命名枚举常量就成了破坏性变更**（与改 `code` 同级，
+> 见 `docs/conventions/api.md` §10.2）。这正是想要的效果——后端改名，前端能感知到。
+
 ## 配置项汇总
 
 | 前缀 | 说明 |
 | --- | --- |
 | `fireworks.webmvc.ip-location` | IP 定位。`enabled` 为开关；`v4-xdb-path` / `v6-xdb-path` 为 ip2region 库路径（默认 `ip2region/ip2region_v4.xdb`、`ip2region/ip2region_v6.xdb`）；`searcher-num` 为搜索器数量（默认 `15`） |
 | `fireworks.webmvc.client-info` | 客户端信息解析。`enabled` 为开关，开启后激活 UA 解析并注册预热处理器 |
+| `fireworks.webmvc.openapi.enum-schema` | 枚举命名扩展。`enabled` 为开关（默认 `true`）；`varnames-keys` / `descriptions-keys` 为扩展键列表，置空即关闭对应扩展 |
 | `logbook` | 访问日志。原生 LogBook 配置，框架仅注入日志级别与 body 上限，其余键以 [官方文档](https://github.com/zalando/logbook) 为准 |

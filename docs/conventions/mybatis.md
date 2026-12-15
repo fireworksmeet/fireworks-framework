@@ -44,6 +44,15 @@
 - 【说明】引入 `fireworks-mybatis-plus-spring-boot-starter` 后，**分页拦截器与审计字段自动填充已由框架装配**，默认不要再声明 `MybatisPlusInterceptor` 或 `MetaObjectHandler`；要追加插件走 `MybatisPlusCustomizer`。
 - 【说明】声明自己的 `MybatisPlusInterceptor` 时框架会**让位**（`@ConditionalOnMissingBean`），不是"覆盖"——这是自动识别方言失效（如手工 `jdbc:p6spy:` 前缀）时的逃生口；此时必须自己装配 `PaginationInnerInterceptor` 并设置 `max-limit`。
 - 【说明】`MetaObjectHandler` 同理：自行声明后框架实现不再注册，审计字段的填充规则全部由你负责。
+- 【强制】继承 `ServiceImpl<M, T>` 的服务**禁止**再声明 `private final M xxxMapper`：父类
+  `CrudRepository` 已提供 `@Autowired protected M baseMapper`（及 `getBaseMapper()`），
+  再注入一次是同一个 Bean 的重复引用，容易出现"用了字段却以为走的是 baseMapper"的困惑。
+  自定义 XML 方法同样通过 `baseMapper` 调用。
+- 【说明】该约定只适用于**继承 `ServiceImpl` 的单表服务**。一个服务聚合多张表（未继承
+  `ServiceImpl`）时，仍必须用构造器注入显式声明每个 Mapper——依赖必须从构造器签名可见。
+- 【说明】`baseMapper` 是 MyBatis-Plus 自身的字段注入，不属于"业务代码字段注入"，但与
+  `spring-boot.md` §七"优先构造器注入"的取向不同：单表服务用 `baseMapper` 是权衡后的例外，
+  多表服务不适用。
 
 ---
 

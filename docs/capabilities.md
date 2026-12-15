@@ -25,7 +25,7 @@
 | `fireworks-spring-boot-parent` | 父 POM | Lombok、编译插件、注解处理器统一约定 |
 | [`fireworks-common`](../fireworks-common-spring-boot-starter/README.md) | 公共基础 | `JsonUtil`、`SpringContextHolder`、加密（SM2/SM4/AES/RSA）、脱敏、Jackson 全局配置、日志关联段占位 |
 | [`fireworks-api`](../fireworks-api-spring-boot-starter/README.md) | API 契约 | `Result`、分页（`PageRequest`/`PageResponse`/`PageWithFooterResponse`/`CursorUtil`）、`BizException`/`BizAssert`、枚举契约（`CodeEnum`/`@ExposedEnum`/`EnumUtil`） |
-| [`fireworks-webmvc`](../fireworks-webmvc-spring-boot-starter/README.md) | WebMVC 增强 | 全局异常处理、统一错误响应（`/error` 兜底）、访问日志（LogBook）、IP 定位、客户端解析；默认引入 `fireworks-tracing` |
+| [`fireworks-webmvc`](../fireworks-webmvc-spring-boot-starter/README.md) | WebMVC 增强 | 全局异常处理、统一错误响应（`/error` 兜底）、访问日志（LogBook）、IP 定位、客户端解析、OpenAPI 枚举命名扩展（`x-enum-varnames` / `x-enum-descriptions`）；默认引入 `fireworks-tracing` |
 | [`fireworks-tracing`](../fireworks-tracing-spring-boot-starter/README.md) | 链路追踪 | Micrometer Tracing + OTel 桥接；Servlet 入站 / 客户端出站 / 跨线程自动埋点；注入日志关联段（`traceId` / `spanId`）；注册容器中唯一的上下文传播 `TaskDecorator`；不设采样率、不含 exporter |
 | [`fireworks-oplog`](../fireworks-oplog-spring-boot-starter/README.md) | 操作日志 | `@LogRecord`（SpEL 模板，`success` / `type` / `bizNo` 必填）；操作人走 `IOperatorGetService`，持久化走 `ILogRecordService` ——**只生产不存储**，不提供查询契约 |
 | [`fireworks-redis`](../fireworks-redis-spring-boot-starter/README.md) | Redis | 多数据源、`@DistributedLock`、`LockService`、`JsonRedisTemplate`、`RedisUtil` |
@@ -61,6 +61,7 @@
 | 错误码与 HTTP 状态 | `common` → `ExceptionStatus`；`webmvc` → 全局异常处理器 | 错误码只声明 `code` / `message`。**业务异常统一返回 HTTP `200`**，由 `code` 分流；4xx / 5xx 只留给协议 / 容器 / 系统层异常，业务失败率须按 `code` 统计 |
 | 服务间错误传播 | `rest-client` / `webflux-client` | 框架不预设：负载均衡 Builder 保持标准行为（非 2xx 抛异常）。需要按 `Result.code` 判定的业务自行注册 `RestClientCustomizer` / `WebClientCustomizer` 关闭状态码异常（`api.md` §4.3） |
 | 链路 traceId | `tracing`（`webmvc` 默认引入） | 引入即自动产生 traceId 并写入日志关联段——`micrometer-tracing-bridge-otel` + Actuator，**不含 exporter、不覆盖采样率**。`common` 只预留关联段占位；改用 Agent 等其他实现时须覆盖 `logging.pattern.correlation`，否则关联段恒为空且**不会报错** |
+| 枚举文档 | `webmvc` → `EnumSchemaExtensionConverter` | 枚举 schema 自动补 `x-enum-varnames`（常量名）与 `x-enum-descriptions`（`CodeEnum#getLabel()`），前端 codegen 据此生成枚举名；字段上仍需 `@Schema(enumAsRef = true)` 才会成为具名组件 |
 
 ---
 

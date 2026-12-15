@@ -382,6 +382,9 @@ PageWithFooterResponse.ofCursor(records, size, mapper, nextCursorFunction, foote
 - 【强制】接口字段必须有明确说明。
 - 【强制】枚举必须在接口文档中列出**完整值域**（每个 `code` 的含义），且与枚举定义一致（见 `java.md` §二）。
 - 【推荐】错误码必须有明确文档。
+- 【强制】枚举出现在 DTO 字段上时标注 `@Schema(enumAsRef = true)`，使其成为具名组件；否则前端只能拿到内联字面量，无法生成类型。
+- 【说明】框架的 `EnumSchemaExtensionConverter` 会自动为枚举 schema 补 `x-enum-varnames`（常量名）与 `x-enum-descriptions`（`CodeEnum#getLabel()`），前端 codegen 据此生成枚举名与注释；**不要手工在 `@Schema(extensions = ...)` 里重复维护常量名**（必然与实际 `name()` 漂移），显式扩展仅在需要覆盖时使用。
+- 【强制】扩展键必须以 `x-` 开头。
 
 ---
 
@@ -428,6 +431,7 @@ PageWithFooterResponse.ofCursor(records, size, mapper, nextCursorFunction, foote
 | 放宽校验 | 删除接口、修改路径 |
 | 新增枚举值（用预留间隔位） | 删除枚举值 |
 | 修改注释 / 文案 | 修改响应结构层级 |
+| 修改枚举 `label`（只影响文档注释） | 重命名枚举常量（常量名已随 `x-enum-varnames` 进入文档，前端据此生成枚举名） |
 
 ## 10.3 优先原地演进
 
@@ -472,6 +476,7 @@ PageWithFooterResponse.ofCursor(records, size, mapper, nextCursorFunction, foote
 - 【推荐】新增枚举项使用**预留间隔位**，保证已有 `code` 不变（见 `../decisions/0001-enum-stored-as-smallint.md`）。
 - 【强制】调用方遇到**未知枚举值必须降级展示**，禁止崩溃。
 - 【禁止】删除或复用已发布的枚举 `code`。
+- 【强制】不得直接重命名已发布的枚举常量：常量名随 `x-enum-varnames` 进入文档，是前端生成的枚举名，改名等同于改契约。确需改名时走 §10.4 的废弃流程（新增新常量 → 观察期 → 删除旧常量）。
 - 【强制】新增响应字段必须**可选**，不得导致旧调用方解析失败（框架已忽略未知字段，这是兼容的基础）。
 
 ---

@@ -10,15 +10,40 @@ public class StringUtil {
 
     // ==================== 截断 ====================
 
+    /**
+     * 截断到指定长度，超出部分用 {@code "..."} 表示。
+     *
+     * @param str       原字符串
+     * @param maxLength 结果的最大长度（含后缀），非负
+     * @return 长度不超过 {@code maxLength} 的字符串；{@code null} 原样返回
+     */
     public static String truncate(String str, int maxLength) {
         return truncate(str, maxLength, TRUNCATED_SUFFIX);
     }
 
+    /**
+     * 截断到指定长度，超出部分用 {@code suffix} 表示。
+     * <p>
+     * <b>后缀计入 {@code maxLength}</b>：返回值长度恒 ≤ {@code maxLength}。
+     * 旧实现是 {@code substring(0, maxLength) + suffix}，结果长度为
+     * {@code maxLength + suffix.length()}，放进 {@code VARCHAR(maxLength)} 仍然超长。
+     * <p>
+     * 后缀本身不短于 {@code maxLength} 时，只能截断后缀本身（保留可辨识的前缀）。
+     *
+     * @param str       原字符串
+     * @param maxLength 结果的最大长度（含后缀），非负
+     * @param suffix    截断标记，可为 {@code null}（等价空串）
+     * @return 长度不超过 {@code maxLength} 的字符串；{@code null} 原样返回
+     */
     public static String truncate(String str, int maxLength, String suffix) {
         if (str == null || maxLength < 0 || str.length() <= maxLength) {
             return str;
         }
-        return str.substring(0, maxLength) + suffix;
+        String tail = suffix == null ? EMPTY : suffix;
+        if (tail.length() >= maxLength) {
+            return tail.substring(0, maxLength);
+        }
+        return str.substring(0, maxLength - tail.length()) + tail;
     }
 
     // ==================== 去除前后缀 ====================
