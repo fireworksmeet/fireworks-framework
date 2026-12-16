@@ -1,6 +1,8 @@
 package com.yzm.fireworks.security.config;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yzm.fireworks.security.filter.SecurityUserAuthenticationFilter;
+import com.yzm.fireworks.security.handler.MethodSecurityExceptionHandler;
 import com.yzm.fireworks.security.handler.RestAccessDeniedHandler;
 import com.yzm.fireworks.security.handler.RestAuthenticationEntryPoint;
 import com.yzm.fireworks.security.handler.SecurityErrorWriter;
@@ -74,8 +76,8 @@ public class FireworksSecurityAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public SecurityErrorWriter securityErrorWriter() {
-        return new SecurityErrorWriter();
+    public SecurityErrorWriter securityErrorWriter(ObjectMapper objectMapper) {
+        return new SecurityErrorWriter(objectMapper);
     }
 
     /**
@@ -104,6 +106,19 @@ public class FireworksSecurityAutoConfiguration {
     @ConditionalOnMissingBean
     public RestAccessDeniedHandler restAccessDeniedHandler(SecurityErrorWriter errorWriter) {
         return new RestAccessDeniedHandler(errorWriter);
+    }
+
+    /**
+     * 方法级鉴权异常的 MVC 处理器：在全局 {@code Exception} 处理器之前返回 403。
+     * <p>
+     * 该类带 {@code @RestControllerAdvice}（meta-{@code @Component}），业务组件扫描范围覆盖
+     * {@code com.yzm.fireworks} 时会先被扫描注册；{@code @ConditionalOnMissingBean} 保证不会重复。
+     * 此处显式注册用于业务未扫描框架包时由自动配置兜底。
+     */
+    @Bean
+    @ConditionalOnMissingBean(MethodSecurityExceptionHandler.class)
+    public MethodSecurityExceptionHandler methodSecurityExceptionHandler() {
+        return new MethodSecurityExceptionHandler();
     }
 
     /**

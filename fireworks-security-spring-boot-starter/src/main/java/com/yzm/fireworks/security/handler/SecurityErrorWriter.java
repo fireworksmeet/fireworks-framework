@@ -1,8 +1,7 @@
 package com.yzm.fireworks.security.handler;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectWriter;
-import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.yzm.fireworks.api.Result;
 import com.yzm.fireworks.common.enums.ExceptionStatus;
 import jakarta.servlet.http.HttpServletResponse;
@@ -18,20 +17,22 @@ import java.nio.charset.StandardCharsets;
  * <p>401、403、500 三处（EntryPoint、AccessDeniedHandler、认证过滤器内部错误）都委托给它，
  * 避免各自的 JSON 格式与状态码漂移。
  *
- * <p><b>为什么不注入容器的 {@code ObjectMapper}</b>：那是业务可改的全局实例
- * （命名策略、null 包含策略、模块注册都可能被定制），会让 401/403 的字段名随业务配置漂移，
- * 而 {@link Result} 的契约是固定的小驼峰。这里使用一份固定配置的 writer，
- * 只保留 {@code NON_NULL}（省略 {@code data} / {@code error} 空字段，与全局默认一致）。
+ * <p><b>复用容器全局 {@code ObjectMapper}</b>：与其他响应输出路径（MVC 消息转换器、
+ * {@code ResultErrorAttributes}）保持同一套序列化配置，避免 401/403/500 的 JSON 与业务响应漂移。
+ * 全局配置的唯一出处是 {@code CommonAutoConfiguration}（含 {@code NON_NULL} 等），
+ * 业务不得自定义全局 Jackson 配置（见 docs/conventions/api.md §7.1）。
+ * 构造期派生并缓存不可变的 {@link ObjectWriter}，避免每次请求重复创建。
  *
  * @author JYuan
  */
 @Slf4j
 public class SecurityErrorWriter {
 
-    private static final ObjectWriter WRITER = JsonMapper.builder()
-            .serializationInclusion(JsonInclude.Include.NON_NULL)
-            .build()
-            .writer();
+    private final ObjectWriter writer;
+
+    public SecurityErrorWriter(ObjectMapper objectMapper) {
+        this.writer = objectMapper.writerFor(Result.class);
+    }
 
     /**
      * 写出统一 JSON 响应。
@@ -45,7 +46,7 @@ public class SecurityErrorWriter {
             response.setStatus(httpStatus);
             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
             response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-            response.getWriter().write(WRITER.writeValueAsString(Result.error(error)));
+            response.getWriter().write(writer.writeValueAsString(Result.error(error)));
         } catch (IOException e) {
             // 响应已提交（客户端断开等）时不再抛出，避免污染请求处理线程
             log.error("写出认证失败响应出错, status={}", httpStatus, e);
