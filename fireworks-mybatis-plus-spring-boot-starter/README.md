@@ -11,12 +11,10 @@
 | 能力 | 说明 |
 | --- | --- |
 | **分页拦截器自动装配** | 官方 starter **不会**自动注册 `MybatisPlusInterceptor`（最常见的踩坑点）。本模块注册它并设置单页上限；方言默认由 MyBatis-Plus 按连接 URL 识别，可用 `pagination.db-type` 覆盖；同时带上自 MP 3.5.9 起被拆出的 `mybatis-plus-jsqlparser`（少了它分页**静默失效**） |
-| **审计字段自动填充** | 注册 `AuditMetaObjectHandler`，让 `createdAt` / `updatedAt`（以及可选的 `createdBy` / `updatedBy`）免手写 |
 | **分页适配** | `PageAdapters.offset(IPage)` → Offset 响应；Cursor 模式不经 `IPage`，多查一条后直接 `PageResponse.ofCursor(rows, size, cursorFn)` |
 | **排序组件** | `AbstractSortRegistry` / `SortBuilder`：把「业务排序枚举」映射为 `OrderItem`，可直接应用到 `IPage` / `Wrapper`，也可导出 `ORDER BY` SQL 片段 |
-| **实体基类** | `BaseEntity`（主键 + 时间）、`BaseOperatorEntity`（+ 审计人）；**流水/日志表不要继承**，见 §实体基类 |
+| **实体基类** | `BaseEntity`（主键 + 时间）、`BaseOperatorEntity`（+ 审计人）；仅字段声明，**不自动填充**；**流水/日志表不要继承**，见 §实体基类 |
 | **扩展点** | `MybatisPlusCustomizer`：在框架装配的分页之上**追加**其它插件，不会覆盖分页 |
-| **当前登录人接入** | 业务声明一个 `CurrentUserProvider` Bean 即可；框架不绑定任何鉴权体系，也不会自动注册 |
 | **SQL 日志（可选）** | 接入 `p6spy-spring-boot-starter`（optional 依赖）：业务声明依赖即启用，不改 JDBC URL、不换驱动；开关用 `decorator.datasource.p6spy.enable-logging` |
 
 ## 它**不**做什么（很重要）
@@ -145,35 +143,18 @@ String orderBy = sortRegistry.getOrderBySql(SortType.LATEST);   // "create_time 
 > `apply(...)` 是**追加**语义：不清除 page / wrapper 上已有的排序项。同一查询只调用一次即可；
 > 需要替换时先 `page.orders().clear()`。wrapper 没有"只清空 orderBy"的 API，所以一律追加。
 
-## 审计字段填充规则
+## 审计字段：一律显式写入，不做自动填充
 
-只有**声明了 `@TableField(fill = ...)`** 的字段会被填充（两个基类均已声明）。
+框架**不注册 `MetaObjectHandler`，不提供任何字段自动填充**。`createdAt` / `updatedAt` / `createdBy` / `updatedBy`
+均在业务写库代码里显式赋值。
 
-| 字段 | 插入 | 更新 | 说明 |
-| --- | --- | --- | --- |
-| `createdAt` / `updatedAt` | ✅ | ✅（`updatedAt`） | **总是填充**，无需登录上下文 |
-| `createdBy` / `updatedBy` | ✅ | ✅（`updatedBy`） | **仅当能解析到当前登录人时填充** |
+原因：MyBatis-Plus 的 `MetaObjectHandler` 只覆盖「经过实体」的 `insert` / `updateById`，条件构造器更新
+（`update(null, wrapper)`）、手写 SQL、批量操作都不经过它；如果框架开启自动填充，业务会出现
+"有些路径自动、有些路径手动"的不一致，漏写时不报错却静默产生脏数据。统一手动赋值后规则只有一条，
+且操作人语义（本人 / 管理员 / 系统、多用户体系等）由业务自行决定，框架不绑定鉴权体系。
 
-> **为什么审计人是「能解析才填」而不是写 `null` 占位**：定时任务、MQ 消费等场景没有登录上下文，
-> 强行写占位值会让审计信息**静默出错**。此时字段保持 `null`，需要审计请在业务代码里显式赋值。
-
-接入登录人：**业务声明一个 Bean 即可**，框架不绑定任何鉴权体系，也不提供默认实现。
-
-```java
-// 用了 fireworks-security：
-@Bean
-public CurrentUserProvider currentUserProvider() {
-    return SecurityUserContext::getUserId;
-}
-
-// 用自己的鉴权体系：
-@Bean
-public CurrentUserProvider currentUserProvider() {
-    return () -> MyAuthContext.getUserId();
-}
-```
-
-不声明时审计人字段保持 `null`（不是写占位值），详见上面的「为什么审计人是能解析才填」。
+> 基类字段仍保留 `@TableField(fill = ...)` 标记：它只是 MyBatis-Plus 的元数据，便于业务将来自行声明
+> `MetaObjectHandler` 时按字段名复用；框架不注册 handler，这些标记默认不生效，不能据此认为已填充。
 
 ## 实体基类：什么时候**不该**继承
 
@@ -187,7 +168,7 @@ public CurrentUserProvider currentUserProvider() {
 
 原因：`BaseEntity` 的 `updatedAt` 在追加型表里永远等于 `createdAt`——这一列既误导读者（暗示可更新），又白占空间。
 
-不继承**不影响**自动填充：`AuditMetaObjectHandler` 只认字段上的 `@TableField(fill = ...)`，与是否继承基类无关。所以流水表这样写就可以：
+基类只声明字段、不做任何自动填充；流水表不继承基类时自己声明 `id` + `createdAt`，写入时同样显式赋值：
 
 ```java
 @TableName("login_log")
@@ -196,7 +177,7 @@ public class LoginLog {
     @TableId
     private Long id;
 
-    @TableField(value = "created_at", fill = FieldFill.INSERT)
+    @TableField("created_at")
     private Instant createdAt;
 }
 ```
@@ -205,7 +186,7 @@ public class LoginLog {
 
 ## 审计字段为什么只有 id，不存姓名
 
-`createdBy` / `updatedBy` 存的是**用户 id**，不冗余姓名。姓名不是稳定标识：用户会改名、离职、注销，存快照会让同一列里新旧名字混杂，想统一更正就得刷历史数据；而且姓名属于个人信息，存得越多，脱敏与合规的处理面越大。
+`createdBy` / `updatedBy` 存的是**用户 id**（由业务显式赋值），不冗余姓名。姓名不是稳定标识：用户会改名、离职、注销，存快照会让同一列里新旧名字混杂，想统一更正就得刷历史数据；而且姓名属于个人信息，存得越多，脱敏与合规的处理面越大。
 
 需要「按人名展示或筛选」时，按查询性质选方案：
 
@@ -316,11 +297,9 @@ public MybatisPlusInterceptor mybatisPlusInterceptor() {
 
 | 类 | 说明 |
 | --- | --- |
-| `FireworksMybatisPlusAutoConfiguration` | 分页拦截器 + 审计填充 |
+| `FireworksMybatisPlusAutoConfiguration` | 分页拦截器装配 |
 | `MybatisPlusProperties` | `fireworks.mybatis-plus.*` 配置 |
 | `MybatisPlusCustomizer` | 追加自定义 inner interceptor 的扩展点 |
-| `AuditMetaObjectHandler` | 审计字段填充实现 |
-| `CurrentUserProvider` | 当前登录人来源扩展点（业务声明 Bean，框架不提供实现） |
 | `PageAdapters` | `IPage` → `PageResponse` 适配（offset / cursor 两种模式） |
 | `UniqueKeyUtil` | 唯一键冲突 → 业务异常（`throwOnConflict`） |
 | `AbstractSortRegistry` / `SortBuilder` | 排序枚举 → `OrderItem` / `ORDER BY` |
@@ -329,6 +308,6 @@ public MybatisPlusInterceptor mybatisPlusInterceptor() {
 ## 注意事项
 
 - 本模块**可选**：不用 MyBatis-Plus 的服务不要引入，框架其余部分与 ORM 无关。
-- 业务自行声明 `MetaObjectHandler` 后，框架实现**不再注册**（`@ConditionalOnMissingBean`），审计填充规则随之全部由业务负责。
+- 框架**不注册 `MetaObjectHandler`**；业务如需自定义填充可自行声明（基类已保留 `fill` 标记），审计字段的写入规则完全由业务负责。
 - 分页 `maxLimit` 建议保留上限，避免深分页 / 超大页拖垮数据库。
 - **不要关闭 `searchCount`**：MP 在 `searchCount=false` 时 `total` 恒为 0，客户端会误判为「无数据」。Offset 模式的下一页由 `total` 推导，需要省掉 `COUNT` 时请改用 Cursor 模式。

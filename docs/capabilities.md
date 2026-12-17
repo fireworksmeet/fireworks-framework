@@ -39,7 +39,7 @@
 | [`fireworks-webflux-client`](../fireworks-webflux-client-spring-boot-starter/README.md) | 响应式 HTTP 客户端 | WebClient 连接池、超时、负载均衡、接口代理 |
 | [`fireworks-xxljob`](../fireworks-xxljob-spring-boot-starter/README.md) | 定时任务 | XXL-JOB 执行器自动配置、地址注册（IP 由 xxl-job 自行探测，可用 `executor.ip` 覆盖） |
 | [`fireworks-outbox`](../fireworks-outbox-spring-boot-starter/README.md) | 可靠消息 | 事务性发件箱：同事务写入、`SKIP LOCKED` 并发领取、重试、超时恢复、DEAD、`event_id` 幂等、链路追踪 |
-| [`fireworks-mybatis-plus`](../fireworks-mybatis-plus-spring-boot-starter/README.md) | MyBatis-Plus 粘合层（**可选**） | 分页拦截器自动装配（方言可显式覆盖）、审计字段填充、`PageAdapters.offset`、排序组件（枚举 → `OrderItem` / `ORDER BY`）、实体基类、`UniqueKeyUtil`、拦截器扩展点、可选接入 p6spy |
+| [`fireworks-mybatis-plus`](../fireworks-mybatis-plus-spring-boot-starter/README.md) | MyBatis-Plus 粘合层（**可选**） | 分页拦截器自动装配（方言可显式覆盖）、`PageAdapters.offset`、排序组件（枚举 → `OrderItem` / `ORDER BY`）、实体基类、`UniqueKeyUtil`、拦截器扩展点、可选接入 p6spy |
 
 ---
 

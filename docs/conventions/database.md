@@ -254,7 +254,7 @@ updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 
 | 类别 | 示例 | 计算位置 |
 | --- | --- | --- |
-| **技术时间戳** | `created_at`、`updated_at` | 数据库 `CURRENT_TIMESTAMP` 或框架自动填充 |
+| **技术时间戳** | `created_at`、`updated_at` | 数据库 `CURRENT_TIMESTAMP`（INSERT 默认）或应用层显式写入 |
 | **业务时间** | `expired_at`、活动结束时间、`xxx_deadline` | **Java 业务代码计算后作为参数传入** |
 
 【强制】禁止在 SQL 中用 `CURRENT_TIMESTAMP + INTERVAL '...'` 表达**业务规则**的时长：
@@ -626,8 +626,8 @@ WHERE EXISTS (SELECT 1 FROM order_item oi WHERE oi.order_id = o.id)
 
 | 写路径 | `updated_at` 要求 | 由谁维护 |
 | --- | --- | --- |
-| `INSERT` | 必须写入（通常等于 `created_at`） | 框架自动填充 / 显式书写 |
-| `UPDATE`（条件构造器 / `updateById`） | 必须刷新 | 框架自动填充（引入 MP 粘合层时） |
+| `INSERT` | 必须写入（通常等于 `created_at`） | 应用层显式书写（框架不做自动填充） |
+| `UPDATE`（条件构造器 / `updateById`） | 必须刷新 | 应用层显式 `set(updatedAt, now)`（框架不做自动填充） |
 | `UPDATE`（手写 SQL） | 必须刷新 | 显式 `SET updated_at = CURRENT_TIMESTAMP` |
 | 批量 `UPDATE` | 必须刷新 | 显式 `SET updated_at = CURRENT_TIMESTAMP` |
 | 状态流转（`SET status = ... WHERE status = 旧值`） | 必须刷新 | 与状态字段同一句 `SET` |

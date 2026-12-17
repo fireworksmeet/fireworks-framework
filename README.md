@@ -7,7 +7,7 @@
 
 框架**不绑定 ORM 与数据库**：内部持久化只用 Spring JDBC，内置 SQL 与建表脚本支持 **PostgreSQL 12+ / MySQL 8**。
 业务侧的 ORM（MyBatis / MyBatis-Plus / JPA / jOOQ / 手写 SQL）与数据库选择均不受框架约束；
-习惯 MyBatis-Plus 的服务，可按需引入可选的 `fireworks-mybatis-plus` 粘合层（分页拦截器自动装配 + 审计字段填充）。
+习惯 MyBatis-Plus 的服务，可按需引入可选的 `fireworks-mybatis-plus` 粘合层（分页拦截器自动装配、分页适配、排序组件与实体基类约定；不做自动填充）。
 
 ## 架构总览
 
@@ -56,7 +56,7 @@ fireworks-api-spring-boot-starter          ─┤ API 层（Result/分页/BizExc
 | `fireworks-webflux-client` | 响应式客户端 | WebClient 连接池/超时/负载均衡/接口代理 |
 | `fireworks-xxljob` | 定时任务 | XXL-JOB 执行器自动配置/IP 探测/地址注册 |
 | `fireworks-outbox` | 可靠消息 | 事务性发件箱/SKIP LOCKED 并发领取/重试/超时恢复/DEAD/幂等键 |
-| `fireworks-mybatis-plus` | MyBatis-Plus 粘合层（可选） | 分页拦截器自动装配/审计字段填充/`PageAdapters`/排序组件/`BaseEntity`/插件扩展点 |
+| `fireworks-mybatis-plus` | MyBatis-Plus 粘合层（可选） | 分页拦截器自动装配/`PageAdapters`/排序组件/`BaseEntity`/插件扩展点（审计字段由业务显式写入） |
 
 ## 技术栈
 

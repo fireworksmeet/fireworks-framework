@@ -98,8 +98,9 @@ String sm4 = Sm4Util.encrypt("明文", key);
 ### 6. 密码散列（BCrypt）
 
 ```java
-String hash = PasswordUtil.hash("rawPassword");        // 加盐 BCrypt 哈希
-boolean ok = PasswordUtil.matches("rawPassword", hash); // 校验
+String hash = PasswordUtil.encode("rawPassword");        // 加盐 BCrypt 哈希，默认 cost=12
+boolean ok = PasswordUtil.matches("rawPassword", hash);   // 校验；空值/非法哈希返回 false
+boolean upgrade = PasswordUtil.needsRehash(hash);         // cost 低于默认值时可平滑重算
 ```
 
 ### 7. 线程池与上下文传递
@@ -262,7 +263,7 @@ logging:
 | `JsonUtil` | JSON 序列化 / 反序列化 / 转换 |
 | `SpringContextHolder` | Spring 上下文持有、Bean 获取 / 注册、配置读取、事件发布 |
 | `HashUtil` | MD5 / SHA / Hmac 等哈希工具 |
-| `PasswordUtil` | BCrypt 密码加盐哈希与校验 |
+| `PasswordUtil` | 密码加盐哈希/校验（BCrypt，支持 cost 配置与重哈希判断） |
 | `AesUtil` / `RsaUtil` / `Sm2Util` / `Sm4Util` | 对称 / 非对称 / 国密加解密 |
 | `StringUtil` / `SpelUtil` / `Base64Util` | 字符串、SpEL、Base64 工具 |
 | `DateUtil` / `InstantUtil` / `ZoneUtil` | 时间工具：本地时间格式、绝对时间点、时区换算（含指数退避） |

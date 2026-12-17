@@ -41,9 +41,9 @@
 - 【强制】**禁止**使用 `@TableLogic` 自动逻辑删除：其 0/1 语义与 `deleted_at`（`NULL` / 删除时刻）不兼容，且隐式注入的条件在评审中不可见（见 `../decisions/0003-soft-delete-and-unique-constraint.md`）。
 - 【说明】`updateById(entity)` 的字段策略为 `NOT_NULL`：只更新实体中**非 null 字段**，并非全量更新。代价是更新列由"字段是否为 null"隐式决定，且**无法把字段置为 null**。
 - 【推荐】更新列需要显式控制（指定更新列、置 null、复杂条件）时，使用条件构造器（`LambdaUpdateWrapper` / `update(entity, wrapper)`）。
-- 【说明】引入 `fireworks-mybatis-plus-spring-boot-starter` 后，**分页拦截器与审计字段自动填充已由框架装配**，默认不要再声明 `MybatisPlusInterceptor` 或 `MetaObjectHandler`；要追加插件走 `MybatisPlusCustomizer`。
+- 【说明】引入 `fireworks-mybatis-plus-spring-boot-starter` 后，**分页拦截器已由框架装配**，默认不要再声明 `MybatisPlusInterceptor`；要追加插件走 `MybatisPlusCustomizer`。
 - 【说明】声明自己的 `MybatisPlusInterceptor` 时框架会**让位**（`@ConditionalOnMissingBean`），不是"覆盖"——这是自动识别方言失效（如手工 `jdbc:p6spy:` 前缀）时的逃生口；此时必须自己装配 `PaginationInnerInterceptor` 并设置 `max-limit`。
-- 【说明】`MetaObjectHandler` 同理：自行声明后框架实现不再注册，审计字段的填充规则全部由你负责。
+- 【强制】框架**不注册 `MetaObjectHandler`、不提供审计字段自动填充**：`created_at` / `updated_at` / `created_by` / `updated_by` 一律由业务在写路径中显式写入（含实体 insert / updateById、条件构造器更新、手写 SQL、批量）。基类字段保留 `@TableField(fill = ...)` 标记，仅用于业务将来自行声明 `MetaObjectHandler` 时复用；未声明 handler 时不得依赖这些标记，默认不会填充。
 - 【强制】继承 `ServiceImpl<M, T>` 的服务**禁止**再声明 `private final M xxxMapper`：父类
   `CrudRepository` 已提供 `@Autowired protected M baseMapper`（及 `getBaseMapper()`），
   再注入一次是同一个 Bean 的重复引用，容易出现"用了字段却以为走的是 baseMapper"的困惑。
